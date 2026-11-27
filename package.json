@@ -1,0 +1,22 @@
+{
+  "name": "mtg-img-bot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Discord bot that renders Magic: The Gathering card images from bracket references",
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node --env-file=.env dist/src/index.js",
+    "test": "npm run build && node --test dist/test/*.test.js"
+  },
+  "dependencies": {
+    "discord.js": "^14.28.1",
+    "sharp": "^0.35.5"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "5.9.3"
+  }
+}
