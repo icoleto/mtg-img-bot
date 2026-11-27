@@ -1,9 +1,9 @@
 <div align="center">
-  <img src="public/logo.jpeg" alt="Logo de MTG Image Bot" width="180">
+  <img src="public/logo.jpeg" alt="MTG Image Bot logo" width="180">
   <h1>MTG Image Bot</h1>
-  <p>Las cartas de Magic, listas para compartir en tu servidor de Discord.</p>
+  <p>Magic cards, ready to share in your Discord server.</p>
   <p>
-    <img src="https://img.shields.io/badge/Node.js-%3E%3D%2020.9-339933?logo=nodedotjs&logoColor=white" alt="Node.js 20.9 o superior">
+    <img src="https://img.shields.io/badge/Node.js-%3E%3D%2020.9-339933?logo=nodedotjs&logoColor=white" alt="Node.js 20.9 or later">
     <img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white" alt="TypeScript 5.9">
     <img src="https://img.shields.io/badge/Discord.js-v14-5865F2?logo=discord&logoColor=white" alt="Discord.js 14">
   </p>
@@ -11,53 +11,53 @@
 
 ---
 
-Bot de Discord que detecta nombres de cartas escritos entre corchetes, busca sus imágenes en [Scryfall](https://scryfall.com/) y las comparte en el chat. Si incluyes varias cartas, las reúne en una sola imagen horizontal y conserva el orden.
+A Discord bot that detects card names written in brackets, looks up their images on [Scryfall](https://scryfall.com/), and shares them in the chat. When you include multiple cards, it combines them into a single horizontal image in the same order.
 
-## Contenido
+## Contents
 
-- [Qué hace](#qué-hace)
-- [Requisitos](#requisitos)
-- [Puesta en marcha](#puesta-en-marcha)
-- [Configurar Discord](#configurar-discord)
-- [Uso](#uso)
-- [Configuración](#configuración)
-- [Arquitectura](#arquitectura)
-- [Desarrollo y pruebas](#desarrollo-y-pruebas)
-- [Estado](#estado)
-- [Límites y decisiones](#límites-y-decisiones)
+- [Features](#features)
+- [Requirements](#requirements)
+- [Getting started](#getting-started)
+- [Discord setup](#discord-setup)
+- [Usage](#usage)
+- [Configuration](#configuration)
+- [Architecture](#architecture)
+- [Development and testing](#development-and-testing)
+- [Status](#status)
+- [Limits and decisions](#limits-and-decisions)
 
-## Qué hace
+## Features
 
 | | |
 |---|---|
-| 🃏 **Busca cartas** | Resuelve nombres mediante la búsqueda fuzzy de Scryfall. |
-| 🖼️ **Comparte imágenes** | Envía una carta como adjunto o compone varias en un PNG horizontal. |
-| ↔️ **Respeta el orden** | Mantiene el orden de aparición y las repeticiones. |
-| 🧠 **Usa caché** | Guarda cartas e imágenes en memoria para reducir peticiones repetidas. |
-| 🛡️ **Controla límites** | Respeta el ritmo de Scryfall y limita el tamaño de los adjuntos. |
+| 🃏 **Find cards** | Resolves names using Scryfall's fuzzy search. |
+| 🖼️ **Share images** | Sends one card as an attachment or combines several into a horizontal PNG. |
+| ↔️ **Preserve order** | Keeps the original order and repeated references. |
+| 🧠 **Cache results** | Stores cards and images in memory to reduce repeated requests. |
+| 🛡️ **Manage limits** | Respects Scryfall's request rate and limits attachment sizes. |
 
-## Requisitos
+## Requirements
 
-- Node.js **20.9.0 o superior** y npm.
-- Una aplicación de Discord con un bot y su token.
-- Acceso de red a `api.scryfall.com` y `cards.scryfall.io`.
+- Node.js **20.9.0 or later** and npm.
+- A Discord application with a bot and its token.
+- Network access to `api.scryfall.com` and `cards.scryfall.io`.
 
-No necesita base de datos, Docker ni otros servicios.
+No database, Docker, or other services are needed.
 
-## Puesta en marcha
+## Getting started
 
 ```bash
 npm install
 cp .env.example .env
 ```
 
-Añade el token del bot a `.env`:
+Add the bot token to `.env`:
 
 ```dotenv
-DISCORD_TOKEN=tu_token
+DISCORD_TOKEN=your_token
 ```
 
-Después, compila, ejecuta las pruebas e inicia el bot:
+Then build, run the tests, and start the bot:
 
 ```bash
 npm run build
@@ -65,118 +65,118 @@ npm test
 npm start
 ```
 
-`npm start` carga `.env` con `node --env-file`, disponible desde Node.js 20.6. El archivo `.env` está excluido de Git; no compartas ni publiques el token.
+`npm start` loads `.env` using `node --env-file`, available since Node.js 20.6. The `.env` file is excluded from Git; never share or publish your token.
 
-## Configurar Discord
+## Discord setup
 
-1. Crea una aplicación en el [Portal de Desarrolladores de Discord](https://discord.com/developers/applications).
-2. En la pestaña **Bot**, copia el token a `DISCORD_TOKEN` en `.env`.
-3. En **Bot → Privileged Gateway Intents**, activa **Message Content Intent**. Sin este intent, Discord no entrega el contenido de los mensajes.
-4. Invita el bot con el scope `bot` y estos permisos mínimos:
+1. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications).
+2. In the **Bot** tab, copy the token to `DISCORD_TOKEN` in `.env`.
+3. Under **Bot → Privileged Gateway Intents**, enable **Message Content Intent**. Without this intent, Discord does not deliver message content.
+4. Invite the bot with the `bot` scope and these minimum permissions:
    - View Channel
    - Read Message History
    - Send Messages
    - Attach Files
 
-URL de invitación (sustituye `TU_APPLICATION_ID` por el ID de tu aplicación):
+Invitation URL (replace `YOUR_APPLICATION_ID` with your application's ID):
 
 ```text
-https://discord.com/oauth2/authorize?client_id=TU_APPLICATION_ID&scope=bot&permissions=101376
+https://discord.com/oauth2/authorize?client_id=YOUR_APPLICATION_ID&scope=bot&permissions=101376
 ```
 
-`101376` corresponde a la suma de los cuatro permisos indicados. Los bots que superan los 10 000 usuarios necesitan la aprobación de Discord para usar privileged intents; no afecta al uso en un servidor privado.
+`101376` is the sum of the four permissions listed above. Bots with more than 10,000 users need Discord's approval to use privileged intents; this does not affect use in a private server.
 
-## Uso
+## Usage
 
-Escribe el nombre de una carta entre corchetes:
+Write a card name in brackets:
 
 ```text
-Creo que [lightning bolt] es una de las mejores cartas rojas.
+I think [lightning bolt] is one of the best red cards.
 ```
 
-También puedes pedir varias a la vez:
+You can also request several at once:
 
 ```text
-Mi combinación sería [black lotus] + [ancestral recall] + [time walk].
+My combo would be [black lotus] + [ancestral recall] + [time walk].
 ```
 
-**Comportamiento**
+**Behavior**
 
-- Una carta: envía su imagen como adjunto.
-- Varias cartas: genera un PNG horizontal, de izquierda a derecha y en el orden del mensaje.
-- Repeticiones: conserva cada aparición.
-- Nombres no encontrados: los indica sin descartar las imágenes válidas.
-- Mensajes sin referencias, de bots o de webhooks: no responde.
+- One card: sends its image as an attachment.
+- Multiple cards: creates a horizontal PNG, ordered from left to right as in the message.
+- Repeated references: preserves every occurrence.
+- Names not found: reports them without discarding valid images.
+- Messages without references, or messages from bots or webhooks: does not respond.
 
-## Configuración
+## Configuration
 
-Todas las opciones se definen en `.env`:
+All options are defined in `.env`:
 
-| Variable | Valor predeterminado | Descripción |
+| Variable | Default | Description |
 |---|---:|---|
-| `DISCORD_TOKEN` | — | **Obligatorio.** Token del bot. |
-| `SCRYFALL_USER_AGENT` | `MTGImgBot/1.0` | Identificador enviado a Scryfall. |
-| `CARD_IMAGE_SIZE` | `small` | `small` o `normal`; `normal` ofrece más resolución. |
-| `MAX_CARDS_PER_MESSAGE` | `10` | Máximo de referencias procesadas por mensaje. |
-| `CACHE_TTL_MS` | `86400000` | Tiempo de vida de la caché (24 horas). |
-| `CACHE_MAX_ENTRIES` | `500` | Máximo de entradas por caché en memoria. |
-| `COMPOSITE_GAP_PX` | `8` | Separación entre cartas en la imagen compuesta. |
-| `MAX_ATTACHMENT_BYTES` | `18874368` | Límite del adjunto: 18 MiB, por debajo del límite de Discord. |
-| `LOG_LEVEL` | `info` | Reservado para futuros ajustes de logging. |
+| `DISCORD_TOKEN` | — | **Required.** Bot token. |
+| `SCRYFALL_USER_AGENT` | `MTGImgBot/1.0` | Identifier sent to Scryfall. |
+| `CARD_IMAGE_SIZE` | `small` | `small` or `normal`; `normal` offers higher resolution. |
+| `MAX_CARDS_PER_MESSAGE` | `10` | Maximum number of references processed per message. |
+| `CACHE_TTL_MS` | `86400000` | Cache lifetime (24 hours). |
+| `CACHE_MAX_ENTRIES` | `500` | Maximum number of entries per in-memory cache. |
+| `COMPOSITE_GAP_PX` | `8` | Space between cards in the composite image. |
+| `MAX_ATTACHMENT_BYTES` | `18874368` | Attachment limit: 18 MiB, below Discord's limit. |
+| `LOG_LEVEL` | `info` | Reserved for future logging configuration. |
 
-La caché solo vive en memoria y se vacía al reiniciar.
+The cache is kept in memory only and is cleared on restart.
 
-## Arquitectura
+## Architecture
 
 ```text
 src/
-├── index.ts       Arranque, login y manejo global de errores no controlados
-├── config.ts      Lectura y validación de variables de entorno
-├── types.ts       Tipos compartidos
-├── extractRefs.ts Extracción y normalización de referencias [nombre]
-├── scryfall.ts    Cliente de Scryfall, caché, throttle y errores
-├── images.ts      Selección, descarga y caché de imágenes
-├── compose.ts     Composición horizontal con Sharp
-└── discord.ts     Eventos de Discord y construcción de respuestas
+├── index.ts       Startup, login, and global handling of unhandled errors
+├── config.ts      Environment variable reading and validation
+├── types.ts       Shared types
+├── extractRefs.ts Extraction and normalization of [name] references
+├── scryfall.ts    Scryfall client, cache, throttling, and errors
+├── images.ts      Image selection, download, and cache
+├── compose.ts     Horizontal composition with Sharp
+└── discord.ts     Discord events and response construction
 ```
 
-Las imágenes se mantienen como `Buffer` hasta crear el adjunto; no se generan archivos temporales.
+Images are kept as `Buffer` objects until the attachment is created; no temporary files are generated.
 
-## Desarrollo y pruebas
+## Development and testing
 
 ```bash
-npm run build   # Compila src/ y test/ en dist/
-npm test        # Compila y ejecuta las pruebas con node --test
-npm start       # Inicia el bot usando .env
+npm run build   # Compile src/ and test/ into dist/
+npm test        # Build and run tests with node --test
+npm start       # Start the bot using .env
 ```
 
-Las pruebas simulan `fetch`: no necesitan conexión a Internet ni token de Discord.
+Tests mock `fetch`, so they do not need an Internet connection or a Discord token.
 
-## Estado
+## Status
 
-- [x] Análisis y planificación
-- [x] Bot mínimo y extracción de referencias
-- [x] Integración con Scryfall
-- [x] Composición y envío de imágenes
-- [x] Acabado y documentación
+- [x] Analysis and planning
+- [x] Minimal bot and reference extraction
+- [x] Scryfall integration
+- [x] Image composition and delivery
+- [x] Finishing touches and documentation
 
-Las comprobaciones automáticas y de integración sin Discord están completadas. La prueba final dentro de un servidor queda pendiente de configurar el token y los permisos.
+Automated checks and integration checks without Discord are complete. Final testing in a server is still pending token and permission configuration.
 
-## Límites y decisiones
+## Limits and decisions
 
-- Scryfall recomienda un máximo de 2 peticiones a `/cards/named` por segundo. El cliente espera 500 ms entre llamadas y deduplica consultas iguales.
-- Las respuestas `429` se notifican al usuario; no se reintentan de forma agresiva.
-- En cartas de doble cara se muestra la cara frontal; no hay sintaxis para pedir la trasera.
-- Si una carta no tiene imagen, se cuenta como no resuelta.
-- La búsqueda fuzzy puede resolver una impresión distinta a la esperada. La caché mantiene el resultado durante la vida del proceso.
-- Las imágenes se componen sin recortar, estirar ni añadir marcas de agua, respetando la política de Scryfall.
+- Scryfall recommends a maximum of 2 requests to `/cards/named` per second. The client waits 500 ms between calls and deduplicates identical queries.
+- `429` responses are reported to the user; they are not retried aggressively.
+- Double-faced cards show the front face; there is no syntax for requesting the back face.
+- A card without an image is treated as unresolved.
+- Fuzzy search may resolve a different printing than expected. The cache keeps the result for the lifetime of the process.
+- Images are composed without cropping, stretching, or adding watermarks, in accordance with Scryfall's policy.
 
-### Comprobación manual en Discord
+### Manual Discord checklist
 
-- [ ] El bot conecta y aparece online.
-- [ ] `[lightning bolt]` responde con una imagen.
-- [ ] `[black lotus] + [ancestral recall] + [time walk]` responde con un PNG horizontal en ese orden.
-- [ ] `[lightning bolt] [lightning bolt] [lightning bolt]` conserva las tres copias.
-- [ ] `[cartafalsa xyz] + [lightning bolt]` informa del nombre no encontrado y envía la imagen válida.
-- [ ] Un mensaje sin corchetes no produce respuesta.
-- [ ] Los mensajes del bot y de otros bots se ignoran.
+- [ ] The bot connects and appears online.
+- [ ] `[lightning bolt]` responds with an image.
+- [ ] `[black lotus] + [ancestral recall] + [time walk]` responds with a horizontal PNG in that order.
+- [ ] `[lightning bolt] [lightning bolt] [lightning bolt]` preserves all three copies.
+- [ ] `[fakecard xyz] + [lightning bolt]` reports the missing name and sends the valid image.
+- [ ] A message without brackets produces no response.
+- [ ] Messages from the bot itself and other bots are ignored.
