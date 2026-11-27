@@ -11,6 +11,8 @@ export interface Config {
   compositeGapPx: number;
   maxAttachmentBytes: number;
   logLevel: LogLevel;
+  host: string;
+  port: number;
 }
 
 function readString(env: NodeJS.ProcessEnv, name: string, fallback: string): string {
@@ -32,7 +34,9 @@ function readInt(env: NodeJS.ProcessEnv, name: string, fallback: number): number
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const token = env.DISCORD_TOKEN?.trim();
   if (!token) {
-    throw new Error('Falta DISCORD_TOKEN. Copia .env.example a .env y rellena el token del bot.');
+    throw new Error(
+      'Falta DISCORD_TOKEN. Configúralo como variable de entorno o, en local, copia .env.example a .env y rellénalo.'
+    );
   }
 
   const rawImageSize = readString(env, 'CARD_IMAGE_SIZE', 'small');
@@ -54,6 +58,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     cacheMaxEntries: readInt(env, 'CACHE_MAX_ENTRIES', 500),
     compositeGapPx: readInt(env, 'COMPOSITE_GAP_PX', 8),
     maxAttachmentBytes: readInt(env, 'MAX_ATTACHMENT_BYTES', 18_874_368),
-    logLevel: rawLogLevel
+    logLevel: rawLogLevel,
+    host: readString(env, 'HOST', '0.0.0.0'),
+    port: readInt(env, 'PORT', 3000)
   };
 }

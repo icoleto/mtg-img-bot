@@ -1,12 +1,21 @@
 import { AttachmentBuilder, Client, GatewayIntentBits, type Message } from 'discord.js';
+import sharp from 'sharp';
 import type { Config } from './config';
 import { composeRow } from './compose';
 import { extractRefs } from './extractRefs';
 import { filenameFromUrl, ImageService, ImageError } from './images';
+import type { Logger } from './log';
 import { ScryfallClient } from './scryfall';
 import type { DownloadedCard, UnresolvedCard } from './types';
 
-export function createDiscordClient(config: Config): Client {
+interface BuiltAttachment {
+  file: AttachmentBuilder;
+  name: string;
+  bytes: number;
+  dimensions?: string;
+}
+
+export function createDiscordClient(config: Config, logger: Logger): Client {
   const scryfall = new ScryfallClient(config.cardImageSize, {
     userAgent: config.scryfallUserAgent,
     ttlMs: config.cacheTtlMs,
@@ -23,7 +32,7 @@ export function createDiscordClient(config: Config): Client {
   });
 
   client.on('messageCreate', (message) => {
-    void handleMessageSafely(message, config, scryfall, images);
+    void handleMessageSafely(message, config, scryfall, images, logger);
   });
 
   return client;
@@ -33,19 +42,20 @@ async function handleMessageSafely(
   message: Message,
   config: Config,
   scryfall: ScryfallClient,
-  images: ImageService
+  images: ImageService,
+  logger: Logger
 ): Promise<void> {
   try {
-    await handleMessage(message, config, scryfall, images);
+    await handleMessage(message, config, scryfall, images, logger);
   } catch (error) {
-    console.error('[discord] error al gestionar mensaje:', error);
+    logger.error('[discord] error al gestionar mensaje', error);
     try {
       await message.reply({
         content: 'No pude procesar esa solicitud. Inténtalo de nuevo.',
         allowedMentions: { parse: [], repliedUser: false }
       });
     } catch (replyError) {
-      console.error('[discord] no se pudo enviar el aviso de error:', replyError);
+      logger.error('[discord] no se pudo enviar el aviso de error', replyError);
     }
   }
 }
@@ -54,7 +64,8 @@ async function handleMessage(
   message: Message,
   config: Config,
   scryfall: ScryfallClient,
-  images: ImageService
+  images: ImageService,
+  logger: Logger
 ): Promise<void> {
   if (message.author.bot || message.webhookId) return;
 
@@ -63,6 +74,13 @@ async function handleMessage(
 
   const selected = refs.slice(0, config.maxCardsPerMessage);
   const omitted = refs.length - selected.length;
+
+  logger.info(
+    `[discord] mensaje recibido author=${message.author.id} canal=${message.channelId} ` +
+      `guild=${message.guildId ?? 'dm'} refs=${refs.length} procesadas=${selected.length}`
+  );
+  logger.debug(`[discord] referencias: ${selected.map((ref) => ref.raw).join(' | ')}`);
+
   const resolution = await scryfall.resolveMany(selected);
   const downloaded: DownloadedCard[] = [];
   const unresolved: UnresolvedCard[] = [...resolution.unresolved];
@@ -87,23 +105,36 @@ async function handleMessage(
 
   if (downloaded.length === 0 && unresolved.length === 0 && omitted === 0) return;
 
-  const files = await buildAttachments(downloaded, config);
+  const attachments = await buildAttachments(downloaded, config);
+  for (const attachment of attachments) {
+    const size = attachment.dimensions ? `${attachment.dimensions} ` : '';
+    logger.info(`[image] adjunto ${attachment.name} ${size}${attachment.bytes} bytes`);
+  }
+
   const content = buildReplyContent(unresolved, omitted, config.maxCardsPerMessage);
 
   await message.reply({
     content: content || undefined,
-    files,
+    files: attachments.map((attachment) => attachment.file),
     allowedMentions: { parse: [], repliedUser: false }
   });
 }
 
-async function buildAttachments(downloaded: DownloadedCard[], config: Config): Promise<AttachmentBuilder[]> {
+async function buildAttachments(
+  downloaded: DownloadedCard[],
+  config: Config
+): Promise<BuiltAttachment[]> {
   if (downloaded.length === 0) return [];
 
   if (downloaded.length === 1) {
     const only = downloaded[0];
     ensureAttachmentSize(only.buffer.length, config.maxAttachmentBytes);
-    return [new AttachmentBuilder(only.buffer, { name: only.filename })];
+    return [{
+      file: new AttachmentBuilder(only.buffer, { name: only.filename }),
+      name: only.filename,
+      bytes: only.buffer.length,
+      dimensions: await readDimensions(only.buffer)
+    }];
   }
 
   const png = await composeRow(
@@ -111,7 +142,21 @@ async function buildAttachments(downloaded: DownloadedCard[], config: Config): P
     config.compositeGapPx
   );
   ensureAttachmentSize(png.length, config.maxAttachmentBytes);
-  return [new AttachmentBuilder(png, { name: 'cards.png' })];
+  return [{
+    file: new AttachmentBuilder(png, { name: 'cards.png' }),
+    name: 'cards.png',
+    bytes: png.length,
+    dimensions: await readDimensions(png)
+  }];
+}
+
+async function readDimensions(buffer: Buffer): Promise<string | undefined> {
+  try {
+    const { width, height } = await sharp(buffer).metadata();
+    return width && height ? `${width}x${height}` : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function ensureAttachmentSize(size: number, limit: number): void {

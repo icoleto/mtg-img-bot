@@ -103,7 +103,7 @@ Separar responsabilidades:
 - No procesar mensajes enviados por el propio bot ni por otros bots.
 - Evitar respuestas innecesarias cuando no existan referencias.
 - Gestionar correctamente los permisos e intents de Discord, incluyendo Message Content Intent.
-- Utilizar variables de entorno para tokens y configuración sensible.
+- Utilizar variables de entorno para tokens y configuración sensible, tanto desde un `.env` local como inyectadas por la plataforma de despliegue, sin exigir `.env` en producción.
 - No incluir credenciales en el código ni subirlas al repositorio.
 - Incluir un `.env.example`.
 - Gestionar los límites de tamaño de archivos adjuntos de Discord.
@@ -111,7 +111,25 @@ Separar responsabilidades:
 - Implementar manejo de errores y logs razonables.
 - No introducir infraestructura innecesaria ni bases de datos si no son necesarias.
 
-## 6. Estrategia de implementación
+## 6. Observabilidad, healthcheck y despliegue
+
+El proceso debe registrar:
+
+- Cada petición HTTP recibida: método, ruta, código de estado y duración.
+- Cada mensaje de Discord con referencias: autor, canal, guild y número de referencias, sin guardar el contenido completo del mensaje.
+- El tamaño de cada imagen generada justo antes de enviarla: bytes y dimensiones cuando estén disponibles.
+- Nunca debe imprimirse el token de Discord ni otras credenciales; se redactan en cualquier log, incluidos los errores.
+
+El proceso debe levantar un servidor HTTP propio usando `node:http`, enlazado a `HOST` (por defecto `0.0.0.0`) y `PORT` (por defecto `3000`):
+
+- `GET /health` → `200` con `{"status":"ok"}` y `Cache-Control: no-store`.
+- Cualquier otra ruta → `404`.
+
+El endpoint es de **liveness**: indica que el proceso está vivo, no que Discord esté conectado. Sirve para que el proveedor de hosting (por ejemplo Render) o un ping externo mantenga activa la instancia.
+
+La configuración debe poder leerse exclusivamente de variables de entorno inyectadas por la plataforma, sin archivos de configuración adicionales. El `.env` queda reservado al desarrollo local. El arranque de producción debe funcionar con `npm ci && npm run build` y `npm start`, sin añadir dependencias.
+
+## 7. Estrategia de implementación
 
 IMPORTANTE: No intentes implementar todo el proyecto de golpe.
 
@@ -143,11 +161,13 @@ Quiero que trabajes por fases, verificando cada una antes de continuar.
 
 **Fase 5: Acabado**
 - Implementa caché.
+- Añade logging de peticiones HTTP, de mensajes de Discord y del tamaño de las imágenes generadas.
+- Añade el servidor HTTP con `/health`.
 - Revisa gestión de errores.
-- Añade documentación.
+- Añade documentación, incluido el despliegue con variables inyectadas.
 - Ejecuta los tests y comprueba que el proyecto funciona.
 
-## 7. Forma de trabajar
+## 8. Forma de trabajar
 
 Quiero que actúes como un desarrollador senior.
 

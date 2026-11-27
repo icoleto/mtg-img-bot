@@ -21,6 +21,9 @@ A Discord bot that detects card names written in brackets, looks up their images
 - [Discord setup](#discord-setup)
 - [Usage](#usage)
 - [Configuration](#configuration)
+- [Healthcheck](#healthcheck)
+- [Logging](#logging)
+- [Deploy on Render](#deploy-on-render)
 - [Architecture](#architecture)
 - [Development and testing](#development-and-testing)
 - [Status](#status)
@@ -57,15 +60,17 @@ Add the bot token to `.env`:
 DISCORD_TOKEN=your_token
 ```
 
-Then build, run the tests, and start the bot:
+Then build, run the tests, and start the bot locally:
 
 ```bash
 npm run build
 npm test
-npm start
+npm run start:local
 ```
 
-`npm start` loads `.env` using `node --env-file`, available since Node.js 20.6. The `.env` file is excluded from Git; never share or publish your token.
+`npm run start:local` loads `.env` using `node --env-file`, available since Node.js 20.6. The `.env` file is excluded from Git; never share or publish your token.
+
+`npm start` deliberately does **not** read `.env`: it uses only environment variables injected by the host. That is the command used in production (see [Deploy on Render](#deploy-on-render)).
 
 ## Discord setup
 
@@ -110,11 +115,13 @@ My combo would be [black lotus] + [ancestral recall] + [time walk].
 
 ## Configuration
 
-All options are defined in `.env`:
+Any option can be provided as an environment variable. In local development they usually come from `.env`; in deployment they are injected by the platform:
 
 | Variable | Default | Description |
 |---|---:|---|
 | `DISCORD_TOKEN` | — | **Required.** Bot token. |
+| `HOST` | `0.0.0.0` | Interface for the HTTP server. Use `0.0.0.0` so external hosts can reach it. |
+| `PORT` | `3000` | Port for the HTTP healthcheck. Usually injected by the hosting platform. |
 | `SCRYFALL_USER_AGENT` | `MTGImgBot/1.0` | Identifier sent to Scryfall. |
 | `CARD_IMAGE_SIZE` | `small` | `small` or `normal`; `normal` offers higher resolution. |
 | `MAX_CARDS_PER_MESSAGE` | `10` | Maximum number of references processed per message. |
@@ -122,22 +129,74 @@ All options are defined in `.env`:
 | `CACHE_MAX_ENTRIES` | `500` | Maximum number of entries per in-memory cache. |
 | `COMPOSITE_GAP_PX` | `8` | Space between cards in the composite image. |
 | `MAX_ATTACHMENT_BYTES` | `18874368` | Attachment limit: 18 MiB, below Discord's limit. |
-| `LOG_LEVEL` | `info` | Reserved for future logging configuration. |
+| `LOG_LEVEL` | `info` | Minimum level to emit: `debug`, `info`, `warn`, or `error`. |
 
 The cache is kept in memory only and is cleared on restart.
+
+## Healthcheck
+
+The process starts an HTTP server built with Node's `node:http` module. It listens on `HOST` (default `0.0.0.0`) and `PORT` (default `3000`, usually injected by the host).
+
+```bash
+curl http://localhost:3000/health
+# {"status":"ok"}
+```
+
+- `GET /health` → `200` with `{"status":"ok"}` and `Cache-Control: no-store`.
+- Any other route → `404` with `{"error":"not_found"}`.
+
+This is a **liveness** check: it confirms the process is running, not that Discord is connected. Use it as the health check path on your host, or ping it from an external uptime service to keep a free instance awake.
+
+## Logging
+
+`LOG_LEVEL` filters messages (`debug` < `info` < `warn` < `error`). Every line includes an ISO timestamp and its level. Real output looks like this:
+
+```text
+2026-11-27T21:11:09.588Z [INFO] [http] GET /health 200 2ms
+2026-11-27T21:11:09.595Z [INFO] [http] GET /nope 404 0ms
+2026-11-27T21:11:09.600Z [INFO] [discord] mensaje recibido author=123 canal=456 guild=789 refs=3 procesadas=3
+2026-11-27T21:11:09.800Z [INFO] [image] adjunto cards.png 454x204 193456 bytes
+```
+
+- HTTP: method, path, status and duration. Query strings are stripped from the logged path.
+- Discord: author, channel, guild and number of references. Full message content is never logged.
+- With `LOG_LEVEL=debug`, the extracted card names are added; still not the whole message.
+- Images: filename, bytes and dimensions (when readable) are logged just before each attachment is sent.
+- The Discord token is redacted from every log line, including error stacks.
+
+## Deploy on Render
+
+| Setting | Value |
+|---|---|
+| Build Command | `npm ci && npm run build` |
+| Start Command | `npm start` |
+| Health Check Path | `/health` |
+
+Set these environment variables in the Render dashboard (no `.env` file is needed there):
+
+- `DISCORD_TOKEN`: your real bot token, marked as a secret.
+- `HOST=0.0.0.0`.
+- `PORT`: Render injects it automatically; do not hardcode it.
+- `LOG_LEVEL=info` (optional).
+
+`npm start` runs plain `node dist/src/index.js`, so it works with injected variables alone. Never commit `.env`; Render passes secrets through `process.env`.
+
+Note: a free plan may still suspend the service for inactivity. Render's health check alone may not keep it warm; configure an external ping to `/health` if you need that.
 
 ## Architecture
 
 ```text
 src/
-├── index.ts       Startup, login, and global handling of unhandled errors
+├── index.ts       Startup, HTTP server, shutdown, global error handling
 ├── config.ts      Environment variable reading and validation
+├── log.ts         Level filtering and secret redaction
+├── http.ts        /health server and request logging
 ├── types.ts       Shared types
 ├── extractRefs.ts Extraction and normalization of [name] references
 ├── scryfall.ts    Scryfall client, cache, throttling, and errors
 ├── images.ts      Image selection, download, and cache
 ├── compose.ts     Horizontal composition with Sharp
-└── discord.ts     Discord events and response construction
+└── discord.ts     Discord events, image size logging, and responses
 ```
 
 Images are kept as `Buffer` objects until the attachment is created; no temporary files are generated.
@@ -145,9 +204,10 @@ Images are kept as `Buffer` objects until the attachment is created; no temporar
 ## Development and testing
 
 ```bash
-npm run build   # Compile src/ and test/ into dist/
-npm test        # Build and run tests with node --test
-npm start       # Start the bot using .env
+npm run build       # Compile src/ and test/ into dist/
+npm test            # Build and run tests with node --test
+npm run start:local # Start the bot using .env (local)
+npm start           # Start the bot using injected env vars (Render)
 ```
 
 Tests mock `fetch`, so they do not need an Internet connection or a Discord token.
@@ -159,6 +219,7 @@ Tests mock `fetch`, so they do not need an Internet connection or a Discord toke
 - [x] Scryfall integration
 - [x] Image composition and delivery
 - [x] Finishing touches and documentation
+- [x] Request logging, generated image size reporting, and HTTP healthcheck
 
 Automated checks and integration checks without Discord are complete. Final testing in a server is still pending token and permission configuration.
 
@@ -174,6 +235,7 @@ Automated checks and integration checks without Discord are complete. Final test
 ### Manual Discord checklist
 
 - [ ] The bot connects and appears online.
+- [ ] `GET http://localhost:3000/health` returns `200 {"status":"ok"}`.
 - [ ] `[lightning bolt]` responds with an image.
 - [ ] `[black lotus] + [ancestral recall] + [time walk]` responds with a horizontal PNG in that order.
 - [ ] `[lightning bolt] [lightning bolt] [lightning bolt]` preserves all three copies.
