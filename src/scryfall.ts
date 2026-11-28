@@ -101,7 +101,10 @@ export class ScryfallClient {
         cards.push({
           ref,
           name: result.card.name,
-          imageUrl
+          imageUrl,
+          set: result.card.set,
+          collectorNumber: result.card.collector_number,
+          scryfallUrl: result.card.scryfall_uri
         });
       } catch (error) {
         const scryfallError = error instanceof ScryfallError

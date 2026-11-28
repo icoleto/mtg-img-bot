@@ -19,6 +19,9 @@ const fakeCard = {
   object: 'card',
   id: '00000000-0000-0000-0000-000000000001',
   name: 'Jace Beleren',
+  set: 'vma',
+  collector_number: '4',
+  scryfall_uri: 'https://scryfall.com/card/vma/4/jace-beleren?utm_source=api',
   image_uris: { small: 'https://cards.scryfall.io/small/front/a/b/card.jpg' }
 };
 
@@ -42,6 +45,9 @@ test('consulta /cards/named con fuzzy y cabeceras obligatorias', async () => {
 
   assert.equal(result.cards.length, 1);
   assert.equal(result.cards[0].name, 'Jace Beleren');
+  assert.equal(result.cards[0].set, 'vma');
+  assert.equal(result.cards[0].collectorNumber, '4');
+  assert.equal(result.cards[0].scryfallUrl, 'https://scryfall.com/card/vma/4/jace-beleren?utm_source=api');
   assert.equal(new URL(calls[0].url).pathname, '/cards/named');
   assert.equal(new URL(calls[0].url).searchParams.get('fuzzy'), 'jac bele');
   assert.equal(calls[0].headers['User-Agent'], 'MTGImgBotTest/1.0');

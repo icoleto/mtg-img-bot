@@ -35,6 +35,7 @@ A Discord bot that detects card names written in brackets, looks up their images
 |---|---|
 | 🃏 **Find cards** | Resolves names using Scryfall's fuzzy search. |
 | 🖼️ **Share images** | Sends one card as an attachment or combines several into a horizontal PNG. |
+| 🔗 **Scryfall links** | Linked card names, plus a linked "All cards" search for several cards. |
 | ↔️ **Preserve order** | Keeps the original order and repeated references. |
 | 🧠 **Cache results** | Stores cards and images in memory to reduce repeated requests. |
 | 🛡️ **Manage limits** | Respects Scryfall's request rate and limits attachment sizes. |
@@ -60,17 +61,17 @@ Add the bot token to `.env`:
 DISCORD_TOKEN=your_token
 ```
 
-Then build, run the tests, and start the bot locally:
+Then build, run the tests, and start the bot:
 
 ```bash
 npm run build
 npm test
-npm run start:local
+npm start
 ```
 
-`npm run start:local` loads `.env` using `node --env-file`, available since Node.js 20.6. The `.env` file is excluded from Git; never share or publish your token.
+`npm start` loads a `.env` file automatically **if it exists**. If it does not exist, the process still starts using only injected environment variables, so the same command works in production. `npm run start:local` is kept as an alias with the same behavior.
 
-`npm start` deliberately does **not** read `.env`: it uses only environment variables injected by the host. That is the command used in production (see [Deploy on Render](#deploy-on-render)).
+Values already present in the environment always win over `.env`, so a host can override any local value. The `.env` file is excluded from Git; never share or publish your token.
 
 ## Discord setup
 
@@ -107,15 +108,32 @@ My combo would be [black lotus] + [ancestral recall] + [time walk].
 
 **Behavior**
 
-- One card: sends its image as an attachment.
-- Multiple cards: creates a horizontal PNG, ordered from left to right as in the message.
-- Repeated references: preserves every occurrence.
+- One card: sends its image, then a short message with just the card name linked to its Scryfall page.
+- Multiple cards: creates a horizontal PNG, ordered from left to right as in the message, then a compact linked list below it.
+- Repeated references: preserves every occurrence in the list.
 - Names not found: reports them without discarding valid images.
 - Messages without references, or messages from bots or webhooks: does not respond.
 
+Links are sent **after the image** so the chat stays readable, with link previews suppressed so they do not flood the chat. One card shows only its linked name:
+
+```text
+[Black Lotus](https://scryfall.com/card/vma/4/black-lotus)
+```
+
+Several cards show a linked `All cards` header pointing to a Scryfall search with every printing, followed by one linked name per card:
+
+```text
+[All cards](https://scryfall.com/search?q=s:vma+cn:4+or+s:vma+cn:1+or+s:vma+cn:2&order=color&unique=prints):
+- [Black Lotus](https://scryfall.com/card/vma/4/black-lotus)
+- [Ancestral Recall](https://scryfall.com/card/vma/1/ancestral-recall)
+- [Time Walk](https://scryfall.com/card/vma/2/time-walk)
+```
+
+The search uses `s:<set> cn:<number>` clauses joined by `or`, with `order=color&unique=prints`; duplicate printings are removed from the search but kept in the list. If a card has no set or collector number, its exact name is searched instead. No link is added when nothing could be resolved.
+
 ## Configuration
 
-Any option can be provided as an environment variable. In local development they usually come from `.env`; in deployment they are injected by the platform:
+Any option can be provided as an environment variable. In local development they usually come from an optional `.env` file; in deployment they are injected by the platform:
 
 | Variable | Default | Description |
 |---|---:|---|
@@ -179,7 +197,7 @@ Set these environment variables in the Render dashboard (no `.env` file is neede
 - `PORT`: Render injects it automatically; do not hardcode it.
 - `LOG_LEVEL=info` (optional).
 
-`npm start` runs plain `node dist/src/index.js`, so it works with injected variables alone. Never commit `.env`; Render passes secrets through `process.env`.
+`npm start` runs plain `node dist/src/index.js`. It picks up a `.env` file only if one is present; otherwise it relies entirely on injected variables. Never commit `.env`; Render passes secrets through `process.env`.
 
 Note: a free plan may still suspend the service for inactivity. Render's health check alone may not keep it warm; configure an external ping to `/health` if you need that.
 
@@ -188,6 +206,7 @@ Note: a free plan may still suspend the service for inactivity. Render's health 
 ```text
 src/
 ├── index.ts       Startup, HTTP server, shutdown, global error handling
+├── env.ts         Optional .env loader without overriding injected variables
 ├── config.ts      Environment variable reading and validation
 ├── log.ts         Level filtering and secret redaction
 ├── http.ts        /health server and request logging
@@ -196,6 +215,7 @@ src/
 ├── scryfall.ts    Scryfall client, cache, throttling, and errors
 ├── images.ts      Image selection, download, and cache
 ├── compose.ts     Horizontal composition with Sharp
+├── links.ts       Scryfall card and search links
 └── discord.ts     Discord events, image size logging, and responses
 ```
 
@@ -206,8 +226,8 @@ Images are kept as `Buffer` objects until the attachment is created; no temporar
 ```bash
 npm run build       # Compile src/ and test/ into dist/
 npm test            # Build and run tests with node --test
-npm run start:local # Start the bot using .env (local)
-npm start           # Start the bot using injected env vars (Render)
+npm start           # Start the bot (optional .env, injected vars win)
+npm run start:local # Alias of npm start
 ```
 
 Tests mock `fetch`, so they do not need an Internet connection or a Discord token.

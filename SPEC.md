@@ -41,6 +41,31 @@ Si alguna referencia no corresponde a una carta encontrada, informar del nombre 
 
 Si un mensaje no contiene ninguna expresión entre corchetes, el bot no debe hacer absolutamente nada.
 
+**Caso 6: Enlaces a Scryfall**
+
+Toda respuesta con al menos una carta resuelta debe incluir enlaces a Scryfall, enviados en un mensaje corto **debajo de la imagen** para no saturar el chat. Ese mensaje debe suprimir los embeds de los enlaces para que no se generen vistas previas grandes:
+
+- Una sola carta: únicamente el nombre de la carta como hipervínculo a su página de Scryfall.
+- Varias cartas: cabecera `All cards` que también es hipervínculo a una búsqueda de Scryfall con todas las cartas, seguida de una línea `- [nombre](url)` por carta, enlazada a su propia página. Se conservan las repeticiones en la lista.
+- La búsqueda de `All cards` usa `s:<set> cn:<número>` por carta, unida por `or`, con `order=color&unique=prints`. Las impresiones repetidas se deduplican en la búsqueda, pero no en la lista.
+- Si falta el set o el número de coleccionista de alguna carta, se usa su nombre exacto en la búsqueda.
+- Si no hay ninguna carta resuelta, no se añade ningún enlace.
+
+Ejemplo con una carta:
+
+```text
+[Black Lotus](https://scryfall.com/card/vma/4/black-lotus)
+```
+
+Ejemplo con varias:
+
+```text
+[All cards](https://scryfall.com/search?q=s:vma+cn:4+or+s:vma+cn:1+or+s:vma+cn:2&order=color&unique=prints):
+- [Black Lotus](https://scryfall.com/card/vma/4/black-lotus)
+- [Ancestral Recall](https://scryfall.com/card/vma/1/ancestral-recall)
+- [Time Walk](https://scryfall.com/card/vma/2/time-walk)
+```
+
 ## 2. Integración con Scryfall
 
 Utilizar la API pública de Scryfall:
@@ -52,6 +77,7 @@ Requisitos:
 - Resolver nombres de cartas aunque existan pequeñas diferencias de escritura.
 - Obtener la imagen en formato reducido, preferentemente `image_uris.small`.
 - Contemplar cartas de doble cara y utilizar `card_faces` cuando sea necesario.
+- Obtener `set`, `collector_number` y `scryfall_uri` para construir los enlaces del caso 6.
 - Respetar las recomendaciones de uso y limitación de peticiones de Scryfall.
 - Implementar caché de resultados para evitar peticiones repetidas.
 - Gestionar cartas no encontradas y errores de API.
@@ -96,6 +122,8 @@ Separar responsabilidades:
 - Cliente de Scryfall.
 - Descarga y caché de imágenes.
 - Composición de imágenes.
+- Generación de enlaces a Scryfall.
+- Carga opcional de `.env` y lectura de variables inyectadas.
 - Gestión de configuración y errores.
 
 ## 5. Requisitos técnicos
@@ -127,7 +155,7 @@ El proceso debe levantar un servidor HTTP propio usando `node:http`, enlazado a 
 
 El endpoint es de **liveness**: indica que el proceso está vivo, no que Discord esté conectado. Sirve para que el proveedor de hosting (por ejemplo Render) o un ping externo mantenga activa la instancia.
 
-La configuración debe poder leerse exclusivamente de variables de entorno inyectadas por la plataforma, sin archivos de configuración adicionales. El `.env` queda reservado al desarrollo local. El arranque de producción debe funcionar con `npm ci && npm run build` y `npm start`, sin añadir dependencias.
+La configuración debe poder leerse exclusivamente de variables de entorno inyectadas por la plataforma, sin archivos de configuración adicionales. Si existe un `.env` en el directorio de trabajo, se carga automáticamente; su ausencia no es un error. Las variables ya inyectadas tienen prioridad sobre las del `.env`. El arranque de producción debe funcionar con `npm ci && npm run build` y `npm start`, sin añadir dependencias.
 
 ## 7. Estrategia de implementación
 
@@ -157,6 +185,7 @@ Quiero que trabajes por fases, verificando cada una antes de continuar.
 **Fase 4: Composición de imágenes**
 - Implementa el envío individual.
 - Implementa la composición PNG para múltiples cartas.
+- Añade los enlaces a Scryfall del caso 6.
 - Comprueba orden, dimensiones y calidad.
 
 **Fase 5: Acabado**

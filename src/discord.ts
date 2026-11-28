@@ -1,9 +1,10 @@
-import { AttachmentBuilder, Client, GatewayIntentBits, type Message } from 'discord.js';
+import { AttachmentBuilder, Client, GatewayIntentBits, MessageFlags, type Message } from 'discord.js';
 import sharp from 'sharp';
 import type { Config } from './config';
 import { composeRow } from './compose';
 import { extractRefs } from './extractRefs';
 import { filenameFromUrl, ImageService, ImageError } from './images';
+import { buildLinksLine } from './links';
 import type { Logger } from './log';
 import { ScryfallClient } from './scryfall';
 import type { DownloadedCard, UnresolvedCard } from './types';
@@ -111,13 +112,33 @@ async function handleMessage(
     logger.info(`[image] adjunto ${attachment.name} ${size}${attachment.bytes} bytes`);
   }
 
-  const content = buildReplyContent(unresolved, omitted, config.maxCardsPerMessage);
+  const notes = buildReplyContent(unresolved, omitted, config.maxCardsPerMessage);
+  const links = buildLinksLine(downloaded.map((item) => item.resolved));
+  const text = [notes, links].filter(Boolean).join('\n').slice(0, 1900);
 
-  await message.reply({
-    content: content || undefined,
+  if (attachments.length === 0) {
+    if (text) {
+      await message.reply({
+        content: text,
+        flags: MessageFlags.SuppressEmbeds,
+        allowedMentions: { parse: [], repliedUser: false }
+      });
+    }
+    return;
+  }
+
+  const sent = await message.reply({
     files: attachments.map((attachment) => attachment.file),
     allowedMentions: { parse: [], repliedUser: false }
   });
+
+  if (text) {
+    await sent.reply({
+      content: text,
+      flags: MessageFlags.SuppressEmbeds,
+      allowedMentions: { parse: [], repliedUser: false }
+    });
+  }
 }
 
 async function buildAttachments(

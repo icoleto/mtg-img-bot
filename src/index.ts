@@ -1,11 +1,14 @@
 import { loadConfig } from './config';
 import { createDiscordClient } from './discord';
+import { loadEnvFile } from './env';
 import { startHttpServer, stopHttpServer } from './http';
 import { createLogger } from './log';
 
 async function main(): Promise<void> {
+  const envLoaded = loadEnvFile();
   const config = loadConfig();
   const logger = createLogger(config.logLevel, { secrets: [config.token] });
+  if (envLoaded) logger.debug('[env] .env cargado; las variables inyectadas tienen prioridad');
 
   process.on('unhandledRejection', (reason) => {
     logger.error('[process] unhandledRejection', reason);

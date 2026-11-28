@@ -20,6 +20,9 @@ export interface ScryfallCard {
   object: string;
   id: string;
   name: string;
+  set?: string;
+  collector_number?: string;
+  scryfall_uri?: string;
   image_status?: string;
   image_uris?: ScryfallImageUris;
   card_faces?: ScryfallCardFace[];
@@ -31,6 +34,9 @@ export interface ResolvedCard {
   ref: CardRef;
   name: string;
   imageUrl: string;
+  set?: string;
+  collectorNumber?: string;
+  scryfallUrl?: string;
 }
 
 export interface UnresolvedCard {
