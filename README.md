@@ -36,7 +36,8 @@ A Discord bot that detects card names written in brackets, looks up their images
 | 🃏 **Find cards** | Resolves names using Scryfall's fuzzy search. |
 | 🖼️ **Share images** | Sends one card as an attachment or combines several into a horizontal PNG. |
 | 🔗 **Scryfall links** | Linked card names, plus a linked "All cards" search for several cards. |
-| ↔️ **Preserve order** | Keeps the original order and repeated references. |
+| ↔️ **Preserve order** | Keeps the first appearance of each printing in order. |
+| ♻️ **Skip duplicates** | Sends each printing once, even when fuzzy text differs. |
 | 🧠 **Cache results** | Stores cards and images in memory to reduce repeated requests. |
 | 🛡️ **Manage limits** | Respects Scryfall's request rate and limits attachment sizes. |
 
@@ -110,8 +111,8 @@ My combo would be [black lotus] + [ancestral recall] + [time walk].
 
 - One card: sends its image, then a short message with just the card name linked to its Scryfall page.
 - Multiple cards: creates a horizontal PNG, ordered from left to right as in the message, then a compact linked list below it.
-- Repeated references: preserves every occurrence in the list.
-- Names not found: reports them without discarding valid images.
+- Repeated references: each printing is sent once, keeping the position of its first appearance. Different printings of the same card are kept.
+- Names not found: reports them once without discarding valid images.
 - Messages without references, or messages from bots or webhooks: does not respond.
 
 Links are sent **after the image** so the chat stays readable, with link previews suppressed so they do not flood the chat. One card shows only its linked name:
@@ -129,7 +130,7 @@ Several cards show a linked `All cards` header pointing to a Scryfall search wit
 - [Time Walk](https://scryfall.com/card/vma/2/time-walk)
 ```
 
-The search uses `s:<set> cn:<number>` clauses joined by `or`, with `order=color&unique=prints`; duplicate printings are removed from the search but kept in the list. If a card has no set or collector number, its exact name is searched instead. No link is added when nothing could be resolved.
+The search uses `s:<set> cn:<number>` clauses joined by `or`, with `order=color&unique=prints`. Duplicates are detected by Scryfall card id, falling back to set and collector number, so `[daze] [daze]` and two different fuzzy names resolving to the same printing produce a single image and a single link. If a card has no set or collector number, its exact name is searched instead. No link is added when nothing could be resolved.
 
 ## Configuration
 

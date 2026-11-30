@@ -97,15 +97,27 @@ test('varias cartas enlazan All cards al listado y cada nombre a su carta', () =
   );
 });
 
-test('el listado conserva las repeticiones aunque la búsqueda las deduplique', () => {
+test('el listado elimina impresiones repetidas', () => {
   const lotus = card('Black Lotus', 'vma', '4', 'https://scryfall.com/card/vma/4/black-lotus');
 
   assert.equal(
     buildLinksLine([lotus, lotus]),
+    '[Black Lotus](https://scryfall.com/card/vma/4/black-lotus)'
+  );
+});
+
+test('el listado mantiene impresiones distintas del mismo nombre', () => {
+  const cards = [
+    card('Daze', 'dtz', '20', 'https://scryfall.com/card/dtz/20/daze'),
+    card('Daze', 'exo', '28', 'https://scryfall.com/card/exo/28/daze')
+  ];
+
+  assert.equal(
+    buildLinksLine(cards),
     [
-      '[All cards](https://scryfall.com/search?q=s:vma+cn:4&order=color&unique=prints):',
-      '- [Black Lotus](https://scryfall.com/card/vma/4/black-lotus)',
-      '- [Black Lotus](https://scryfall.com/card/vma/4/black-lotus)'
+      '[All cards](https://scryfall.com/search?q=s:dtz+cn:20+or+s:exo+cn:28&order=color&unique=prints):',
+      '- [Daze](https://scryfall.com/card/dtz/20/daze)',
+      '- [Daze](https://scryfall.com/card/exo/28/daze)'
     ].join('\n')
   );
 });

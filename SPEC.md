@@ -29,9 +29,11 @@ Un único archivo PNG que contenga las tres imágenes, colocadas horizontalmente
 **Caso 3: Varias apariciones de la misma carta**
 
 Mensaje:
-`[lightning bolt] [lightning bolt] [lightning bolt]`
+`[daze] [daze]`
 
-Se deben respetar las tres apariciones, aunque correspondan a la misma carta.
+Solo se envía una imagen y un enlace. Una impresión se considera duplicada cuando Scryfall devuelve el mismo `id`, o el mismo `set` y `collector_number` si no hay `id`. Esto también aplica cuando dos textos distintos resuelven por fuzzy a la misma impresión. Impresiones distintas de un mismo nombre sí se envían por separado, conservando la posición de la primera aparición.
+
+Los nombres que no se puedan resolver también se informan una sola vez, aunque se repitan.
 
 **Caso 4: Carta inexistente**
 
@@ -46,8 +48,8 @@ Si un mensaje no contiene ninguna expresión entre corchetes, el bot no debe hac
 Toda respuesta con al menos una carta resuelta debe incluir enlaces a Scryfall, enviados en un mensaje corto **debajo de la imagen** para no saturar el chat. Ese mensaje debe suprimir los embeds de los enlaces para que no se generen vistas previas grandes:
 
 - Una sola carta: únicamente el nombre de la carta como hipervínculo a su página de Scryfall.
-- Varias cartas: cabecera `All cards` que también es hipervínculo a una búsqueda de Scryfall con todas las cartas, seguida de una línea `- [nombre](url)` por carta, enlazada a su propia página. Se conservan las repeticiones en la lista.
-- La búsqueda de `All cards` usa `s:<set> cn:<número>` por carta, unida por `or`, con `order=color&unique=prints`. Las impresiones repetidas se deduplican en la búsqueda, pero no en la lista.
+- Varias cartas: cabecera `All cards` que también es hipervínculo a una búsqueda de Scryfall con todas las cartas, seguida de una línea `- [nombre](url)` por carta, enlazada a su propia página. Cada impresión aparece una sola vez en la lista y en la imagen.
+- La búsqueda de `All cards` usa `s:<set> cn:<número>` por carta, unida por `or`, con `order=color&unique=prints`. Las impresiones repetidas se deduplican tanto en la búsqueda como en la lista.
 - Si falta el set o el número de coleccionista de alguna carta, se usa su nombre exacto en la búsqueda.
 - Si no hay ninguna carta resuelta, no se añade ningún enlace.
 

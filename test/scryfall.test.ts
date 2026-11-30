@@ -103,6 +103,90 @@ test('cache y peticiones en vuelo deduplican nombres equivalentes', async () => 
   assert.equal(calls, 1);
 });
 
+test('referencias idénticas entregan una sola carta', async () => {
+  const client = new ScryfallClient('small', {
+    minIntervalMs: 0,
+    fetch: async () => jsonResponse(fakeCard)
+  });
+
+  const result = await client.resolveMany([ref('daze'), ref('daze'), ref('DAZE')]);
+
+  assert.equal(result.cards.length, 1);
+  assert.equal(result.cards[0].name, 'Jace Beleren');
+  assert.equal(result.unresolved.length, 0);
+});
+
+test('textos fuzzy distintos que apuntan a la misma impresión entregan una sola carta', async () => {
+  const queries: Array<string | null> = [];
+  const client = new ScryfallClient('small', {
+    minIntervalMs: 0,
+    fetch: async (url) => {
+      queries.push(new URL(String(url)).searchParams.get('fuzzy'));
+      return jsonResponse(fakeCard);
+    }
+  });
+
+  const result = await client.resolveMany([ref('jac bele'), ref('jace beleren'), ref('jace')]);
+
+  assert.equal(queries.length, 3);
+  assert.equal(result.cards.length, 1);
+  assert.equal(result.cards[0].set, 'vma');
+  assert.equal(result.cards[0].collectorNumber, '4');
+});
+
+test('impresiones distintas del mismo nombre no se deduplican', async () => {
+  const otherPrinting = {
+    ...fakeCard,
+    id: '00000000-0000-0000-0000-000000000002',
+    set: 'dpa',
+    collector_number: '58',
+    scryfall_uri: 'https://scryfall.com/card/dpa/58/jace-beleren'
+  };
+  const client = new ScryfallClient('small', {
+    minIntervalMs: 0,
+    fetch: async (url) => {
+      const fuzzy = new URL(String(url)).searchParams.get('fuzzy');
+      return jsonResponse(fuzzy === 'jace' ? fakeCard : otherPrinting);
+    }
+  });
+
+  const result = await client.resolveMany([ref('jace'), ref('jace beleren')]);
+
+  assert.equal(result.cards.length, 2);
+  assert.deepEqual(result.cards.map((card) => card.set), ['vma', 'dpa']);
+});
+
+test('sin id se deduplica por set y número de coleccionista', async () => {
+  const withoutId = {
+    object: 'card',
+    name: 'Jace Beleren',
+    set: 'vma',
+    collector_number: '4',
+    image_uris: fakeCard.image_uris
+  };
+  const client = new ScryfallClient('small', {
+    minIntervalMs: 0,
+    fetch: async () => jsonResponse(withoutId)
+  });
+
+  const result = await client.resolveMany([ref('jac bele'), ref('jace')]);
+
+  assert.equal(result.cards.length, 1);
+});
+
+test('avisos de cartas no encontradas repetidos se deduplican', async () => {
+  const client = new ScryfallClient('small', {
+    minIntervalMs: 0,
+    fetch: async () => jsonResponse({ details: 'no cards matched' }, 404)
+  });
+
+  const result = await client.resolveMany([ref('cartafalsa'), ref('cartafalsa'), ref('CARTAFALSA')]);
+
+  assert.equal(result.cards.length, 0);
+  assert.equal(result.unresolved.length, 1);
+  assert.equal(result.unresolved[0].reason, 'not_found');
+});
+
 test('respeta 500 ms entre llamadas a /cards/named', async () => {
   const delays: number[] = [];
   let calls = 0;

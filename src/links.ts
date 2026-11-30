@@ -59,10 +59,12 @@ function linkedName(card: ResolvedCard): string {
 
 export function buildLinksLine(cards: ResolvedCard[]): string {
   if (cards.length === 0) return '';
-  if (cards.length === 1) return linkedName(cards[0]);
 
-  const searchUrl = allCardsSearchUrl(cards);
+  const unique = [...new Map(cards.map((card) => [cardPageUrl(card), card])).values()];
+  if (unique.length === 1) return linkedName(unique[0]);
+
+  const searchUrl = allCardsSearchUrl(unique);
   const header = searchUrl ? `[All cards](${escapeUrl(searchUrl)}):` : 'All cards:';
 
-  return [header, ...cards.map((card) => `- ${linkedName(card)}`)].join('\n');
+  return [header, ...unique.map((card) => `- ${linkedName(card)}`)].join('\n');
 }

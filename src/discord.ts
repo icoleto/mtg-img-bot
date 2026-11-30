@@ -83,6 +83,11 @@ async function handleMessage(
   logger.debug(`[discord] referencias: ${selected.map((ref) => ref.raw).join(' | ')}`);
 
   const resolution = await scryfall.resolveMany(selected);
+  const duplicates = selected.length - resolution.cards.length - resolution.unresolved.length;
+  if (duplicates > 0) {
+    logger.info(`[discord] duplicados descartados=${duplicates} de ${selected.length} referencias`);
+  }
+
   const downloaded: DownloadedCard[] = [];
   const unresolved: UnresolvedCard[] = [...resolution.unresolved];
 

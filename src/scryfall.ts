@@ -1,4 +1,5 @@
 import type { ImageSize } from './config';
+import { normalizeQuery } from './extractRefs';
 import { getCardImageUrl, type HttpFetch } from './images';
 import type {
   CardRef,
@@ -43,6 +44,14 @@ export class ScryfallError extends Error {
 
 const API_URL = 'https://api.scryfall.com/cards/named';
 
+function cardIdentity(card: ScryfallCard): string {
+  if (card.id) return `id:${card.id}`;
+  if (card.set && card.collector_number) {
+    return `print:${normalizeQuery(card.set)}:${normalizeQuery(card.collector_number)}`;
+  }
+  return `name:${normalizeQuery(card.name)}`;
+}
+
 export class ScryfallClient {
   private readonly httpFetch: HttpFetch;
   private readonly userAgent: string;
@@ -74,29 +83,34 @@ export class ScryfallClient {
   async resolveMany(refs: CardRef[]): Promise<CardResolution> {
     const cards: ResolvedCard[] = [];
     const unresolved: UnresolvedCard[] = [];
+    const seenCards = new Set<string>();
+    const seenUnresolved = new Set<string>();
+
+    const addUnresolved = (ref: CardRef, reason: ResolutionReason, detail: string): void => {
+      const key = normalizeQuery(ref.query);
+      if (seenUnresolved.has(key)) return;
+      seenUnresolved.add(key);
+      unresolved.push({ ref, reason, detail });
+    };
 
     for (const ref of refs) {
       try {
         const result = await this.getCard(ref.query);
 
         if (!result.card) {
-          unresolved.push({
-            ref,
-            reason: 'not_found',
-            detail: result.detail ?? 'Scryfall no encontró esa carta'
-          });
+          addUnresolved(ref, 'not_found', result.detail ?? 'Scryfall no encontró esa carta');
           continue;
         }
 
         const imageUrl = getCardImageUrl(result.card, this.imageSize);
         if (!imageUrl) {
-          unresolved.push({
-            ref,
-            reason: 'no_image',
-            detail: `${result.card.name} no tiene imagen disponible`
-          });
+          addUnresolved(ref, 'no_image', `${result.card.name} no tiene imagen disponible`);
           continue;
         }
+
+        const identity = cardIdentity(result.card);
+        if (seenCards.has(identity)) continue;
+        seenCards.add(identity);
 
         cards.push({
           ref,
@@ -111,11 +125,7 @@ export class ScryfallClient {
           ? error
           : new ScryfallError('api_error', 'Error inesperado al consultar Scryfall', String(error));
 
-        unresolved.push({
-          ref,
-          reason: scryfallError.reason,
-          detail: scryfallError.detail ?? scryfallError.message
-        });
+        addUnresolved(ref, scryfallError.reason, scryfallError.detail ?? scryfallError.message);
       }
     }
 
