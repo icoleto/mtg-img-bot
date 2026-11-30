@@ -150,14 +150,14 @@ El proceso debe registrar:
 - El tamaño de cada imagen generada justo antes de enviarla: bytes y dimensiones cuando estén disponibles.
 - Nunca debe imprimirse el token de Discord ni otras credenciales; se redactan en cualquier log, incluidos los errores.
 
-El proceso debe levantar un servidor HTTP propio usando `node:http`, enlazado a `HOST` (por defecto `0.0.0.0`) y `PORT` (por defecto `3000`):
+El proceso debe levantar un servidor HTTP propio usando `node:http`, enlazado a `HOST` (por defecto `0.0.0.0`) y `PORT`. El puerto se lee siempre de la variable de entorno inyectada `PORT`; si no está presente, el valor por defecto es `3000` en local y `10000` cuando `RENDER=true`. En Render el host se fuerza a `0.0.0.0` aunque se haya definido `HOST`, porque Render solo enruta tráfico a ese host. El arranque debe registrar los valores efectivos de `RENDER`, `PORT`, `HOST` y el `bind` resultante para poder diagnosticar despliegues fallidos.
 
 - `GET /health` → `200` con `{"status":"ok"}` y `Cache-Control: no-store`.
 - Cualquier otra ruta → `404`.
 
 El endpoint es de **liveness**: indica que el proceso está vivo, no que Discord esté conectado. Sirve para que el proveedor de hosting (por ejemplo Render) o un ping externo mantenga activa la instancia.
 
-La configuración debe poder leerse exclusivamente de variables de entorno inyectadas por la plataforma, sin archivos de configuración adicionales. Si existe un `.env` en el directorio de trabajo, se carga automáticamente; su ausencia no es un error. Las variables ya inyectadas tienen prioridad sobre las del `.env`. El arranque de producción debe funcionar con `npm ci && npm run build` y `npm start`, sin añadir dependencias.
+La configuración debe poder leerse exclusivamente de variables de entorno inyectadas por la plataforma, sin archivos de configuración adicionales. Si existe un `.env` en el directorio de trabajo, se carga automáticamente; su ausencia no es un error. Las variables ya inyectadas tienen prioridad sobre las del `.env`. El arranque de producción debe funcionar con `npm ci && npm run build` y `npm start`, sin añadir dependencias. En Render se configuran Build Command `npm ci && npm run build`, Start Command `npm start` y Health Check Path `/health`; `PORT` lo inyecta Render y no debe fijarse a mano.
 
 ## 7. Estrategia de implementación
 

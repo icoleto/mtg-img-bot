@@ -40,6 +40,25 @@ test('lee HOST y PORT del entorno inyectado', () => {
   assert.equal(config.port, 10000);
 });
 
+test('en Render usa el puerto inyectado y fuerza host 0.0.0.0', () => {
+  const config = loadConfig({
+    DISCORD_TOKEN: 'x',
+    RENDER: 'true',
+    PORT: '43210',
+    HOST: 'mi-bot.onrender.com'
+  });
+
+  assert.equal(config.host, '0.0.0.0');
+  assert.equal(config.port, 43210);
+});
+
+test('en Render sin PORT usa el puerto por defecto 10000', () => {
+  const config = loadConfig({ DISCORD_TOKEN: 'x', RENDER: 'TRUE' });
+
+  assert.equal(config.host, '0.0.0.0');
+  assert.equal(config.port, 10000);
+});
+
 test('valida LOG_LEVEL', () => {
   assert.throws(
     () => loadConfig({ DISCORD_TOKEN: 'x', LOG_LEVEL: 'trace' }),

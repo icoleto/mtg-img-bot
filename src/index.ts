@@ -10,6 +10,13 @@ async function main(): Promise<void> {
   const logger = createLogger(config.logLevel, { secrets: [config.token] });
   if (envLoaded) logger.debug('[env] .env cargado; las variables inyectadas tienen prioridad');
 
+  const rawRender = process.env.RENDER?.trim().toLowerCase() === 'true' ? 'true' : 'false';
+  const rawPort = process.env.PORT?.trim() || '(sin definir)';
+  const rawHost = process.env.HOST?.trim() || '(sin definir)';
+  logger.info(
+    `[http] entorno render=${rawRender} PORT=${rawPort} HOST=${rawHost} -> bind ${config.host}:${config.port}`
+  );
+
   process.on('unhandledRejection', (reason) => {
     logger.error('[process] unhandledRejection', reason);
   });

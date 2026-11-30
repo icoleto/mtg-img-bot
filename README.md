@@ -194,11 +194,24 @@ This is a **liveness** check: it confirms the process is running, not that Disco
 Set these environment variables in the Render dashboard (no `.env` file is needed there):
 
 - `DISCORD_TOKEN`: your real bot token, marked as a secret.
-- `HOST=0.0.0.0`.
-- `PORT`: Render injects it automatically; do not hardcode it.
+- `PORT`: Render injects it for web services; do not hardcode it. If it is missing, the bot falls back to `10000` on Render (`3000` locally).
 - `LOG_LEVEL=info` (optional).
 
+Render also injects `RENDER=true`. The bot uses it to force `0.0.0.0` as the bind host, so you do **not** need to define `HOST` in the dashboard. The startup log shows the effective bind target:
+
+```text
+[http] entorno render=true PORT=10000 HOST=(sin definir) -> bind 0.0.0.0:10000
+[http] escuchando en http://0.0.0.0:10000/health
+```
+
 `npm start` runs plain `node dist/src/index.js`. It picks up a `.env` file only if one is present; otherwise it relies entirely on injected variables. Never commit `.env`; Render passes secrets through `process.env`.
+
+**Troubleshooting**
+
+- `Cannot find module dist/src/index.js` → the Build Command is missing or failed; it must be `npm ci && npm run build`.
+- `Falta DISCORD_TOKEN` or `TokenInvalid` → add or fix the `DISCORD_TOKEN` secret.
+- `EADDRNOTAVAIL` → an invalid `HOST` was set; remove it. On Render it is forced to `0.0.0.0`.
+- Health check fails → confirm the log contains `GET /health 200` and that Health Check Path is `/health`.
 
 Note: a free plan may still suspend the service for inactivity. Render's health check alone may not keep it warm; configure an external ping to `/health` if you need that.
 

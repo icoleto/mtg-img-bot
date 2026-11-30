@@ -39,6 +39,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     );
   }
 
+  const isRender = env.RENDER?.trim().toLowerCase() === 'true';
   const rawImageSize = readString(env, 'CARD_IMAGE_SIZE', 'small');
   if (rawImageSize !== 'small' && rawImageSize !== 'normal') {
     throw new Error('CARD_IMAGE_SIZE debe ser "small" o "normal"');
@@ -59,7 +60,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     compositeGapPx: readInt(env, 'COMPOSITE_GAP_PX', 8),
     maxAttachmentBytes: readInt(env, 'MAX_ATTACHMENT_BYTES', 18_874_368),
     logLevel: rawLogLevel,
-    host: readString(env, 'HOST', '0.0.0.0'),
-    port: readInt(env, 'PORT', 3000)
+    host: isRender ? '0.0.0.0' : readString(env, 'HOST', '0.0.0.0'),
+    port: readInt(env, 'PORT', isRender ? 10000 : 3000)
   };
 }
