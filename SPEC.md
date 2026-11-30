@@ -153,7 +153,9 @@ El proceso debe registrar:
 El proceso debe levantar un servidor HTTP propio usando `node:http`, enlazado a `HOST` (por defecto `0.0.0.0`) y `PORT`. El puerto se lee siempre de la variable de entorno inyectada `PORT`; si no está presente, el valor por defecto es `3000` en local y `10000` cuando `RENDER=true`. En Render el host se fuerza a `0.0.0.0` aunque se haya definido `HOST`, porque Render solo enruta tráfico a ese host. El arranque debe registrar los valores efectivos de `RENDER`, `PORT`, `HOST` y el `bind` resultante para poder diagnosticar despliegues fallidos.
 
 - `GET /health` → `200` con `{"status":"ok"}` y `Cache-Control: no-store`.
-- Cualquier otra ruta → `404`.
+- `HEAD /health` → `200` con las mismas cabeceras y sin cuerpo, para sondas que usan `HEAD`.
+- `/health/` se trata como `/health`; la ruta se normaliza antes de compararla.
+- Cualquier otra ruta, y `POST /health`, → `404`.
 
 El endpoint es de **liveness**: indica que el proceso está vivo, no que Discord esté conectado. Sirve para que el proveedor de hosting (por ejemplo Render) o un ping externo mantenga activa la instancia.
 

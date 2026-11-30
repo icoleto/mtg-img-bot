@@ -162,7 +162,9 @@ curl http://localhost:3000/health
 ```
 
 - `GET /health` → `200` with `{"status":"ok"}` and `Cache-Control: no-store`.
-- Any other route → `404` with `{"error":"not_found"}`.
+- `HEAD /health` → `200` with the same headers and no body, for probes that use `HEAD`.
+- `/health/`, with a trailing slash, is treated as `/health`.
+- Any other route, and `POST /health`, → `404` with `{"error":"not_found"}`.
 
 This is a **liveness** check: it confirms the process is running, not that Discord is connected. Use it as the health check path on your host, or ping it from an external uptime service to keep a free instance awake.
 
@@ -211,7 +213,7 @@ Render also injects `RENDER=true`. The bot uses it to force `0.0.0.0` as the bin
 - `Cannot find module dist/src/index.js` → the Build Command is missing or failed; it must be `npm ci && npm run build`.
 - `Falta DISCORD_TOKEN` or `TokenInvalid` → add or fix the `DISCORD_TOKEN` secret.
 - `EADDRNOTAVAIL` → an invalid `HOST` was set; remove it. On Render it is forced to `0.0.0.0`.
-- Health check fails → confirm the log contains `GET /health 200` and that Health Check Path is `/health`.
+- Health check fails → confirm the log contains `GET /health 200` (or `HEAD /health 200`) and that Health Check Path is exactly `/health`. A request to `/health/` is accepted too, but Render's own checks use `GET /health`.
 
 Note: a free plan may still suspend the service for inactivity. Render's health check alone may not keep it warm; configure an external ping to `/health` if you need that.
 

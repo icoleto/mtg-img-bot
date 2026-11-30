@@ -44,15 +44,15 @@ export function stopHttpServer(server: Server): Promise<void> {
 async function handleRequest(request: IncomingMessage, response: ServerResponse, logger: Logger): Promise<void> {
   const startedAt = Date.now();
   const method = request.method ?? 'GET';
-  const path = (request.url ?? '/').split('?')[0] || '/';
+  const path = normalizePath(request.url ?? '/');
   let status = 500;
 
   request.resume();
 
   try {
-    if (method === 'GET' && path === '/health') {
+    if ((method === 'GET' || method === 'HEAD') && path === '/health') {
       status = 200;
-      sendJson(response, status, { status: 'ok' });
+      sendJson(response, status, { status: 'ok' }, method !== 'HEAD');
     } else {
       status = 404;
       sendJson(response, status, { error: 'not_found' });
@@ -68,10 +68,26 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse,
   }
 }
 
-function sendJson(response: ServerResponse, status: number, body: unknown): void {
+function normalizePath(rawUrl: string): string {
+  let pathname: string;
+  try {
+    pathname = new URL(rawUrl, 'http://localhost').pathname;
+  } catch {
+    pathname = rawUrl.split('?')[0] ?? '/';
+  }
+
+  return pathname.replace(/\/+$/, '') || '/';
+}
+
+function sendJson(
+  response: ServerResponse,
+  status: number,
+  body: unknown,
+  includeBody: boolean = true
+): void {
   response.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store'
   });
-  response.end(JSON.stringify(body));
+  response.end(includeBody ? JSON.stringify(body) : undefined);
 }
